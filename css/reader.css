@@ -105,3 +105,8 @@
 .pdf-page .pdfjs-text-layer{touch-action:pan-y pinch-zoom}
 .reader-view.annotate-mode .pdf-page .pdfjs-text-layer{touch-action:pan-y pinch-zoom}
 .reader-view[data-mode="draw"] .pdf-page .draw-layer{touch-action:pan-y pinch-zoom}
+
+
+/* Input routing: JS handles finger scrolling; annotation gestures use the selected input device. */
+.reader-scroll,.pdf-page .draw-layer,.pdf-page .pdfjs-text-layer{touch-action:none!important}
+.reader-view.annotate-mode .pdfjs-text-layer{touch-action:none!important}
