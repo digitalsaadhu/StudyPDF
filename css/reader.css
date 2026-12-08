@@ -43,3 +43,41 @@
 .reader-view.annotate-mode .draw-layer{pointer-events:none}
 .annotation{z-index:4;pointer-events:none}
 .media-item{z-index:5}
+
+/* Keep media controls anchored to the media frame, including while the frame is dragged. */
+.pdf-page .media-item{
+  position:absolute!important;
+  box-sizing:border-box!important;
+  transform:none!important;
+  margin:0!important;
+  padding:0!important;
+  contain:layout style;
+}
+.pdf-page .media-item>.remove-media,
+.pdf-page .media-item>.media-resize-handle{
+  position:absolute!important;
+  margin:0!important;
+  transform:none!important;
+  pointer-events:auto!important;
+}
+.pdf-page .media-item>.remove-media{
+  top:4px!important;
+  right:4px!important;
+  bottom:auto!important;
+  left:auto!important;
+}
+.pdf-page .media-item>.media-resize-handle{
+  right:0!important;
+  bottom:0!important;
+  top:auto!important;
+  left:auto!important;
+}
+.pdf-page .media-item>img,
+.pdf-page .media-item>video{
+  position:relative!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:contain!important;
+}
