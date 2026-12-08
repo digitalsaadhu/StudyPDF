@@ -90,21 +90,34 @@ export class PDFReader {
       const textContent = await page.getTextContent();
       const items = Array.isArray(textContent?.items) ? textContent.items : [];
 
+      const measureCanvas=document.createElement("canvas");
+      const measure=measureCanvas.getContext("2d");
       for (const item of items) {
         if (typeof item?.str !== "string" || !item.str) continue;
-        const transform = item.transform;
-        if (!transform || typeof transform.length !== "number" || transform.length < 6) continue;
-
+        const transform=item.transform;
+        if (!transform || transform.length<6) continue;
         try {
-          const tx = pdfjsLib.Util.transform(viewport.transform, transform);
-          const span = document.createElement("span");
-          span.textContent = item.str;
-          span.style.left = `${tx[4]}px`;
-          span.style.top = `${tx[5] - Math.abs((Number(item.height) || 0) * this.scale)}px`;
-          span.style.fontSize = `${Math.abs(tx[3])}px`;
-          p.text.append(span);
-        } catch (itemError) {
-          console.warn(`StudyPDF: skipped an invalid text item on page ${n}.`, itemError);
+          const tx=pdfjsLib.Util.transform(viewport.transform,transform);
+          const fontHeight=Math.hypot(tx[2],tx[3]) || Math.abs((Number(item.height)||10)*this.scale);
+          const style=textContent.styles?.[item.fontName]||{};
+          const fontFamily=style.fontFamily||"sans-serif";
+          measure.font=`${fontHeight}px ${fontFamily}`;
+          const chars=[...item.str];
+          const measured=chars.map(ch=>Math.max(0.01,measure.measureText(ch).width));
+          const total=measured.reduce((a,b)=>a+b,0)||1;
+          const itemWidth=Math.abs((Number(item.width)||total/this.scale)*this.scale);
+          let cursor=tx[4];
+          chars.forEach((ch,i)=>{
+            const span=document.createElement("span");
+            const width=itemWidth*(measured[i]/total);
+            span.textContent=ch;
+            span.dataset.char=ch;
+            Object.assign(span.style,{left:`${cursor}px`,top:`${tx[5]-fontHeight}px`,width:`${width}px`,height:`${fontHeight*1.2}px`,fontSize:`${fontHeight}px`,fontFamily,transform:"none"});
+            p.text.append(span);
+            cursor+=width;
+          });
+        } catch(itemError) {
+          console.warn(`StudyPDF: skipped an invalid text item on page ${n}.`,itemError);
         }
       }
     } catch (error) {
