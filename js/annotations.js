@@ -44,7 +44,7 @@ export class AnnotationManager {
   }
 
   start(event, page) {
-    if (!this.stylusEnabled || event.pointerType !== "pen" || !["pen", "marker", "eraser"].includes(this.tool)) return;
+    if (event.pointerType !== (this.stylusEnabled ? "pen" : "touch") || !["pen", "marker", "eraser"].includes(this.tool)) return;
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
