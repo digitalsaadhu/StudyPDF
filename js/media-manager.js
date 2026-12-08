@@ -42,18 +42,28 @@ export class MediaManager {
       this.changed();
     });
 
+    const move = kind === "video" ? document.createElement("div") : null;
+    if (move) {
+      move.className = "media-move-handle";
+      move.textContent = "↔ Move";
+      move.title = "Drag to move video";
+      move.setAttribute("aria-label", "Move video");
+    }
+
     const resize = document.createElement("div");
     resize.className = "media-resize-handle";
     resize.title = "Drag corner to resize";
     resize.setAttribute("aria-label", "Resize media");
 
-    el.append(media, remove, resize);
-    this.attachManipulation(el, resize, page);
+    el.append(media, remove);
+    if (move) el.append(move);
+    el.append(resize);
+    this.attachManipulation(el, resize, page, move);
     page.wrap.append(el);
     return el;
   }
 
-  attachManipulation(el, resize, page) {
+  attachManipulation(el, resize, page, move = null) {
     let gesture = null;
     let pendingVideoDrag = null;
     const begin = (event, mode) => {
@@ -91,6 +101,7 @@ export class MediaManager {
     });
 
     resize.addEventListener("pointerdown", event => begin(event, "resize"));
+    move?.addEventListener("pointerdown", event => begin(event, "move"));
 
     el.addEventListener("pointermove", event => {
       if (!gesture && pendingVideoDrag && event.pointerId === pendingVideoDrag.id) {
