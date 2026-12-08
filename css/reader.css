@@ -6,3 +6,6 @@
 
 /* Character-level invisible text geometry used by touch/stylus annotation. */
 .text-layer span{display:block;overflow:hidden;box-sizing:border-box;line-height:1.2;pointer-events:none}
+
+.toolbar label[hidden]{display:none!important}
+.underline-mark{border-top-style:solid!important;transform:none!important}
