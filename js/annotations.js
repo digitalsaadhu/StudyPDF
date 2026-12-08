@@ -21,7 +21,7 @@ export class AnnotationManager {
   attach() {
     for (const page of this.getPages()) {
       const canvas = page.draw;
-      canvas.style.touchAction = "none";
+      canvas.style.touchAction = "pan-y pinch-zoom";
       canvas.addEventListener("pointerdown", event => this.start(event, page));
       canvas.addEventListener("pointermove", event => this.move(event));
       canvas.addEventListener("pointerup", event => this.end(event));
