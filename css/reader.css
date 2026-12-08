@@ -17,4 +17,4 @@
 
 /* Keep PDF canvas and PDF.js text geometry at identical intrinsic zoom dimensions. */
 .pdf-page,.pdf-canvas,.pdfjs-text-layer{max-width:none!important;flex:none}
-.pdfjs-text-layer span{display:inline!important;overflow:visible!important;line-height:normal!important}
+.pdfjs-text-layer span{overflow:visible!important}
