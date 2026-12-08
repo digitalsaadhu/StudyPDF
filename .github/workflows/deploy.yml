@@ -27,6 +27,7 @@ jobs:
           mkdir -p _site/js
           cp patches/pdf-reader.js _site/js/pdf-reader.js
           cp js/db.js _site/js/db.js
+          cp patches/service-worker.js _site/service-worker.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
