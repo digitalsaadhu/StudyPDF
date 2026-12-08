@@ -11,7 +11,10 @@ export class AnnotationManager {
     this.undoStack = [];
     this.redoStack = [];
     this.active = null;
+    this.stylusEnabled = true;
   }
+
+  setStylusEnabled(enabled) { this.stylusEnabled = !!enabled; }
 
   setTool(tool) { this.tool = tool; }
 
@@ -41,7 +44,7 @@ export class AnnotationManager {
   }
 
   start(event, page) {
-    if (!["pen", "marker", "eraser"].includes(this.tool)) return;
+    if (!this.stylusEnabled || event.pointerType !== "pen" || !["pen", "marker", "eraser"].includes(this.tool)) return;
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
