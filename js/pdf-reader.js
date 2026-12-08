@@ -6,6 +6,25 @@ export class PDFReader {
     this.pdf = null;
     this.scale = 1.25;
     this.pages = [];
+    this._scrollRoot = container.closest?.(".reader-scroll") || container.parentElement;
+    this._scrollFrame = 0;
+    this._updateVisiblePage = () => {
+      if (this._scrollFrame) return;
+      this._scrollFrame = requestAnimationFrame(() => {
+        this._scrollFrame = 0;
+        if (!this.pages.length || !this._scrollRoot) return;
+        const rootRect = this._scrollRoot.getBoundingClientRect();
+        const probeY = rootRect.top + Math.min(rootRect.height * 0.35, 180);
+        let best = 0, bestDistance = Infinity;
+        for (let i = 0; i < this.pages.length; i++) {
+          const rect = this.pages[i].wrap.getBoundingClientRect();
+          const distance = probeY < rect.top ? rect.top - probeY : probeY > rect.bottom ? probeY - rect.bottom : 0;
+          if (distance < bestDistance) { bestDistance = distance; best = i; }
+        }
+        this.onPage?.(best + 1);
+      });
+    };
+    this._scrollRoot?.addEventListener("scroll", this._updateVisiblePage, { passive: true });
   }
 
   async load(data) {
@@ -107,7 +126,6 @@ export class PDFReader {
       console.warn("StudyPDF: native text layer could not be rendered on page " + n, error);
     }
     if (previousDraw) await new Promise(resolve => { const image = new Image(); image.onload = () => { p.draw.getContext("2d").drawImage(image,0,0,viewport.width,viewport.height); resolve(); }; image.onerror = resolve; image.src = previousDraw; });
-    this.onPage?.(n);
   }
 
   goTo(n) {
@@ -117,10 +135,16 @@ export class PDFReader {
   }
 
   async zoom(factor) {
+    const root = this._scrollRoot;
+    const rootTop = root?.getBoundingClientRect().top || 0;
+    const anchor = this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return r.bottom > rootTop; });
+    const anchorOffset = anchor ? anchor.wrap.getBoundingClientRect().top - rootTop : 0;
     this.scale = Math.max(0.65, Math.min(2.5, this.scale * factor));
     for (let n = 1; n <= this.pages.length; n++) {
       await this.renderPage(n);
     }
+    if (root && anchor) root.scrollTop += anchor.wrap.getBoundingClientRect().top - root.getBoundingClientRect().top - anchorOffset;
+    this._updateVisiblePage?.();
   }
 
   async outline() {
