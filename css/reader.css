@@ -21,3 +21,13 @@
 
 /* Preserve PDF.js measured text glyph transforms. */
 .pdfjs-text-layer span{color:transparent!important;cursor:text}
+
+/* Dedicated drag handle: moving media never steals image/video controls. */
+.media-item{touch-action:auto}
+.media-drag-handle{position:absolute;z-index:7;left:0;top:0;right:0;height:26px;display:none;align-items:center;justify-content:center;background:#111b;color:#fff;font:600 12px/1 Arial,sans-serif;letter-spacing:.04em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.media-item.selected .media-drag-handle{display:flex}
+.media-item.dragging .media-drag-handle{cursor:grabbing;background:#087baf}
+.media-item.dragging{outline:2px solid #12bde8}
+.media-item img{pointer-events:none}
+.media-item video{position:relative;z-index:1}
+.media-drag-handle{z-index:8}
