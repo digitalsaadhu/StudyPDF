@@ -19,23 +19,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Build site from source archive and apply fixes
-        run: |
-          mkdir -p _site
-          unzip -o StudyPDF-tablet-starter.zip -d extracted
-          cp -r extracted/StudyPDF/. _site/
-          mkdir -p _site/js
-          cp patches/pdf-reader.js _site/js/pdf-reader.js
-          cp js/db.js _site/js/db.js
-          cp patches/service-worker.js _site/service-worker.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload site
+      - name: Upload site from repository root
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: .
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
