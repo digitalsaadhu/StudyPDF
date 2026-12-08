@@ -138,6 +138,19 @@ export class PDFReader {
     this.onPage?.(n);
   }
 
+  previewZoom(factor, focalX, focalY) {
+    const rect=this.container.getBoundingClientRect();
+    this.container.style.transformOrigin=`${focalX-rect.left}px ${focalY-rect.top}px`;
+    this.container.style.transform=`scale(${factor})`;
+    this.container.style.willChange="transform";
+  }
+
+  clearZoomPreview() {
+    this.container.style.transform="";
+    this.container.style.transformOrigin="";
+    this.container.style.willChange="";
+  }
+
   async zoom(factor, focalX, focalY) {
     const root = this._scrollRoot;
     const rootRect = root?.getBoundingClientRect();
