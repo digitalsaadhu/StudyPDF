@@ -40,7 +40,7 @@ export class PDFReader {
       const text = document.createElement("div");
       const draw = document.createElement("canvas");
       canvas.className = "pdf-canvas";
-      text.className = "text-layer";
+      text.className = "textLayer text-layer pdfjs-text-layer";
       draw.className = "draw-layer";
 
       wrap.append(canvas, text, draw);
@@ -66,6 +66,7 @@ export class PDFReader {
     p.wrap.style.width = `${viewport.width}px`;
     p.wrap.style.height = `${viewport.height}px`;
 
+    const previousDraw = p.draw.width && p.draw.height ? p.draw.toDataURL() : null;
     for (const canvas of [p.canvas, p.draw]) {
       canvas.style.width = `${viewport.width}px`;
       canvas.style.height = `${viewport.height}px`;
@@ -86,6 +87,8 @@ export class PDFReader {
     // Use PDF.js's native text layer so character geometry follows the
     // actual PDF glyph transforms instead of estimated canvas measurements.
     p.text.replaceChildren();
+    p.text.className = "textLayer text-layer pdfjs-text-layer";
+    p.text.style.setProperty("--scale-factor", String(viewport.scale));
     try {
       const textContent = await page.getTextContent();
       if (typeof pdfjsLib.renderTextLayer === "function") {
@@ -103,7 +106,7 @@ export class PDFReader {
     } catch (error) {
       console.warn("StudyPDF: native text layer could not be rendered on page " + n, error);
     }
-
+    if (previousDraw) await new Promise(resolve => { const image = new Image(); image.onload = () => { p.draw.getContext("2d").drawImage(image,0,0,viewport.width,viewport.height); resolve(); }; image.onerror = resolve; image.src = previousDraw; });
     this.onPage?.(n);
   }
 

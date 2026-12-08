@@ -1,0 +1,10 @@
+{
+  "name": "StudyPDF",
+  "short_name": "StudyPDF",
+  "description": "A local-first PDF study and annotation workspace.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111116",
+  "theme_color": "#15151b"
+}

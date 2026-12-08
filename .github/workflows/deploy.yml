@@ -11,10 +11,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -23,10 +20,22 @@ jobs:
         uses: actions/configure-pages@v6
         with:
           enablement: true
-      - name: Upload site from repository root
+      - name: Prepare clean Pages site
+        run: |
+          mkdir -p _site
+          cp index.html service-worker.js manifest.webmanifest _site/
+          cp -R css js _site/
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
