@@ -91,9 +91,9 @@
 .reader-scroll{touch-action:pan-x pan-y pinch-zoom}
 .pdf-page .draw-layer{touch-action:pan-y pinch-zoom}
 .reader-view.annotate-mode .pdf-page .text-layer{touch-action:pan-y pinch-zoom}
-.reader-view:not(.draw-mode) .pdf-page .draw-layer{pointer-events:none}
+.reader-view:not([data-mode="draw"]) .pdf-page .draw-layer{pointer-events:none}
 .reader-view:not(.annotate-mode) .pdf-page .text-layer{pointer-events:none}
 .reader-view.annotate-mode .pdf-page .draw-layer{pointer-events:none}
-.reader-view.draw-mode .pdf-page .text-layer{pointer-events:none}
+.reader-view[data-mode="draw"] .pdf-page .text-layer{pointer-events:none}
 .stylus-toggle{white-space:nowrap}
 .stylus-toggle.active{color:#fff;border-color:#087baf;background:#16495a}
