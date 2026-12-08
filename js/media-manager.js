@@ -8,7 +8,6 @@ export class MediaManager {
     const kind = fileOrData.type
       ? (fileOrData.type.startsWith("video/") ? "video" : "image")
       : fileOrData.kind;
-
     const el = document.createElement("div");
     el.className = "media-item";
     el.dataset.kind = kind;
@@ -30,77 +29,93 @@ export class MediaManager {
     }
     media.src = fileOrData.type ? URL.createObjectURL(fileOrData) : URL.createObjectURL(fileOrData.blob);
 
-    const handle = document.createElement("div");
-    handle.className = "media-drag-handle";
-    handle.textContent = "Move";
-    handle.title = "Drag to move this media";
-    handle.setAttribute("aria-label", "Drag to move media");
-
     const remove = document.createElement("button");
     remove.className = "remove-media";
     remove.type = "button";
     remove.textContent = "×";
-    remove.title = "Remove media";
+    remove.title = "Delete media";
+    remove.setAttribute("aria-label", "Delete media");
     remove.addEventListener("click", event => {
+      event.preventDefault();
       event.stopPropagation();
       el.remove();
       this.changed();
     });
 
-    el.append(media, handle, remove);
-    this.attachDrag(handle, el, page);
+    const resize = document.createElement("div");
+    resize.className = "media-resize-handle";
+    resize.title = "Drag corner to resize";
+    resize.setAttribute("aria-label", "Resize media");
+
+    el.append(media, remove, resize);
+    this.attachManipulation(el, resize, page);
     page.wrap.append(el);
     return el;
   }
 
-  attachDrag(handle, el, page) {
-    let drag = null;
-
-    handle.addEventListener("pointerdown", event => {
+  attachManipulation(el, resize, page) {
+    let gesture = null;
+    const begin = (event, mode) => {
       if (event.button !== undefined && event.button !== 0) return;
       const pageRect = page.wrap.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
       if (!pageRect.width || !pageRect.height) return;
-
       event.preventDefault();
       event.stopPropagation();
-      el.classList.add("dragging");
-      handle.setPointerCapture?.(event.pointerId);
-      drag = {
+      el.classList.add("selected", "manipulating");
+      el.setPointerCapture?.(event.pointerId);
+      gesture = {
         pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        pageWidth: pageRect.width,
-        pageHeight: pageRect.height,
-        left: (elRect.left - pageRect.left) / pageRect.width * 100,
-        top: (elRect.top - pageRect.top) / pageRect.height * 100,
-        maxLeft: Math.max(0, (pageRect.width - elRect.width) / pageRect.width * 100),
-        maxTop: Math.max(0, (pageRect.height - elRect.height) / pageRect.height * 100)
+        mode,
+        x: event.clientX,
+        y: event.clientY,
+        pageW: pageRect.width,
+        pageH: pageRect.height,
+        left: (rect.left - pageRect.left) / pageRect.width * 100,
+        top: (rect.top - pageRect.top) / pageRect.height * 100,
+        width: rect.width / pageRect.width * 100,
+        height: rect.height / pageRect.height * 100
       };
+    };
+
+    el.addEventListener("pointerdown", event => {
+      if (event.target.closest(".remove-media,.media-resize-handle")) return;
+      // Keep native video controls usable; drag videos from their outer frame.
+      if (event.target.closest("video")) return;
+      begin(event, "move");
     });
 
-    handle.addEventListener("pointermove", event => {
-      if (!drag || event.pointerId !== drag.pointerId) return;
+    resize.addEventListener("pointerdown", event => begin(event, "resize"));
+
+    el.addEventListener("pointermove", event => {
+      if (!gesture || event.pointerId !== gesture.pointerId) return;
       event.preventDefault();
-      const dx = (event.clientX - drag.startX) / drag.pageWidth * 100;
-      const dy = (event.clientY - drag.startY) / drag.pageHeight * 100;
-      el.style.left = Math.max(0, Math.min(drag.maxLeft, drag.left + dx)) + "%";
-      el.style.top = Math.max(0, Math.min(drag.maxTop, drag.top + dy)) + "%";
+      const dx = (event.clientX - gesture.x) / gesture.pageW * 100;
+      const dy = (event.clientY - gesture.y) / gesture.pageH * 100;
+      if (gesture.mode === "move") {
+        const maxLeft = Math.max(0, 100 - gesture.width);
+        const maxTop = Math.max(0, 100 - gesture.height);
+        el.style.left = Math.max(0, Math.min(maxLeft, gesture.left + dx)) + "%";
+        el.style.top = Math.max(0, Math.min(maxTop, gesture.top + dy)) + "%";
+      } else {
+        el.style.width = Math.max(8, Math.min(100 - gesture.left, gesture.width + dx)) + "%";
+        el.style.height = Math.max(6, Math.min(100 - gesture.top, gesture.height + dy)) + "%";
+      }
     });
 
     const finish = event => {
-      if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
-      const moved = Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > 2;
-      drag = null;
-      el.classList.remove("dragging");
-      if (moved) this.changed();
+      if (!gesture || (event.pointerId !== undefined && event.pointerId !== gesture.pointerId)) return;
+      const changed = Math.abs(event.clientX - gesture.x) + Math.abs(event.clientY - gesture.y) > 2;
+      gesture = null;
+      el.classList.remove("manipulating");
+      if (changed) this.changed();
     };
-    handle.addEventListener("pointerup", finish);
-    handle.addEventListener("pointercancel", finish);
-    handle.addEventListener("lostpointercapture", () => {
-      if (drag) {
-        drag = null;
-        el.classList.remove("dragging");
+    el.addEventListener("pointerup", finish);
+    el.addEventListener("pointercancel", finish);
+    el.addEventListener("lostpointercapture", () => {
+      if (gesture) {
+        gesture = null;
+        el.classList.remove("manipulating");
         this.changed();
       }
     });
@@ -117,7 +132,12 @@ export class MediaManager {
   attachSelection() {
     document.addEventListener("pointerdown", event => {
       const el = event.target.closest(".media-item");
-      if (!el) return;
+      if (!el) {
+        if (!event.target.closest(".media-item")) {
+          document.querySelectorAll(".media-item.selected").forEach(item => item.classList.remove("selected"));
+        }
+        return;
+      }
       document.querySelectorAll(".media-item.selected").forEach(item => item.classList.remove("selected"));
       el.classList.add("selected");
     });
@@ -135,13 +155,9 @@ export class MediaManager {
             return response.blob();
           });
           items.push({
-            page: i + 1,
-            kind: el.dataset.kind,
-            left: el.style.left,
-            top: el.style.top,
-            width: el.style.width,
-            height: el.style.height,
-            blob
+            page: i + 1, kind: el.dataset.kind,
+            left: el.style.left, top: el.style.top,
+            width: el.style.width, height: el.style.height, blob
           });
         } catch (error) {
           console.warn("StudyPDF: inserted media could not be saved.", error);
