@@ -97,3 +97,11 @@
 .reader-view[data-mode="draw"] .pdf-page .text-layer{pointer-events:none}
 .stylus-toggle{white-space:nowrap}
 .stylus-toggle.active{color:#fff;border-color:#087baf;background:#16495a}
+
+
+/* Tablet scroll containment and stylus-only gesture support. */
+.workspace{min-height:0}
+.reader-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom}
+.pdf-page .pdfjs-text-layer{touch-action:pan-y pinch-zoom}
+.reader-view.annotate-mode .pdf-page .pdfjs-text-layer{touch-action:pan-y pinch-zoom}
+.reader-view[data-mode="draw"] .pdf-page .draw-layer{touch-action:pan-y pinch-zoom}
