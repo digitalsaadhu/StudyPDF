@@ -3,8 +3,11 @@ export class AnnotationManager {
     this.getPages = getPages;
     this.changed = changed;
     this.tool = null;
-    this.color = "#e53935";
-    this.width = 3;
+    this.penColor = "#e53935";
+    this.penWidth = 3;
+    this.markerColor = "#ffeb3b";
+    this.markerWidth = 16;
+    this.markerOpacity = 30;
     this.undoStack = [];
     this.redoStack = [];
     this.active = null;
@@ -26,8 +29,8 @@ export class AnnotationManager {
   pos(event, canvas) {
     const rect = canvas.getBoundingClientRect();
     return {
-      x: (event.clientX - rect.left) * canvas.width / rect.width,
-      y: (event.clientY - rect.top) * canvas.height / rect.height
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top
     };
   }
 
@@ -53,8 +56,9 @@ export class AnnotationManager {
       points: [point],
       base: ctx.getImageData(0, 0, canvas.width, canvas.height),
       tool: this.tool,
-      color: this.color,
-      width: this.width
+      color: this.tool === "marker" ? this.markerColor : this.penColor,
+      width: this.tool === "marker" ? this.markerWidth : this.penWidth,
+      opacity: this.markerOpacity
     };
     try { canvas.setPointerCapture(event.pointerId); } catch {}
     this.renderActive();
@@ -74,20 +78,20 @@ export class AnnotationManager {
   renderActive() {
     const a = this.active;
     if (!a) return;
-    const {ctx, canvas, base, points, tool, color, width} = a;
+    const {ctx, canvas, base, points, tool, color, width, opacity} = a;
     ctx.putImageData(base, 0, 0);
     ctx.save();
     ctx.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-    ctx.globalAlpha = tool === "marker" ? 0.30 : 1;
+    ctx.globalAlpha = tool === "marker" ? opacity / 100 : 1;
     ctx.strokeStyle = tool === "eraser" ? "#000" : color;
     // A freehand highlighter is broad and translucent, not simply a thick opaque pen.
-    ctx.lineWidth = tool === "marker" ? Math.max(width * 4, 8) : tool === "eraser" ? Math.max(width * 5, 12) : width;
+    ctx.lineWidth = tool === "marker" ? width : tool === "eraser" ? Math.max(width * 5, 12) : width;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
     if (points.length === 1) {
-      ctx.lineTo(points[0].x + 0.01, points[0].y + 0.01);
+      ctx.lineTo(points[0].x + 0.5, points[0].y + 0.5);
     } else {
       for (let i = 1; i < points.length; i++) {
         const prev = points[i - 1], curr = points[i];
