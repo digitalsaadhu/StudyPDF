@@ -82,30 +82,32 @@ export class PDFReader {
     const viewport = page.getViewport({ scale: this.scale });
     const ratio = window.devicePixelRatio || 1;
 
-    p.canvas.width = viewport.width * ratio;
-    p.canvas.height = viewport.height * ratio;
-    p.canvas.style.width = `${viewport.width}px`;
-    p.canvas.style.height = `${viewport.height}px`;
+    const previousDraw = p.draw.width && p.draw.height ? p.draw.toDataURL() : null;
+    const renderCanvas = document.createElement("canvas");
+    renderCanvas.width = Math.ceil(viewport.width * ratio);
+    renderCanvas.height = Math.ceil(viewport.height * ratio);
+    const renderContext = renderCanvas.getContext("2d");
+    renderContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     p.wrap.style.width = `${viewport.width}px`;
     p.wrap.style.height = `${viewport.height}px`;
-
-    const previousDraw = p.draw.width && p.draw.height ? p.draw.toDataURL() : null;
-    for (const canvas of [p.canvas, p.draw]) {
-      canvas.style.width = `${viewport.width}px`;
-      canvas.style.height = `${viewport.height}px`;
-      canvas.width = viewport.width * ratio;
-      canvas.height = viewport.height * ratio;
-      const context = canvas.getContext("2d");
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    }
+    p.canvas.style.width = `${viewport.width}px`;
+    p.canvas.style.height = `${viewport.height}px`;
+    p.draw.style.width = `${viewport.width}px`;
+    p.draw.style.height = `${viewport.height}px`;
 
     p.text.style.width = `${viewport.width}px`;
     p.text.style.height = `${viewport.height}px`;
 
     await page.render({
-      canvasContext: p.canvas.getContext("2d"),
+      canvasContext: renderContext,
       viewport
     }).promise;
+    p.canvas.width = renderCanvas.width;
+    p.canvas.height = renderCanvas.height;
+    p.canvas.getContext("2d").drawImage(renderCanvas, 0, 0);
+    p.draw.width = renderCanvas.width;
+    p.draw.height = renderCanvas.height;
+    p.draw.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0);
 
     // Use PDF.js's native text layer so character geometry follows the
     // actual PDF glyph transforms instead of estimated canvas measurements.
@@ -167,6 +169,7 @@ export class PDFReader {
     }
     if (root && anchor) { const nextRect=anchor.wrap.getBoundingClientRect(); const ratio=this.scale/oldScale; root.scrollLeft += (nextRect.left+anchorOffsetX*ratio-fx); root.scrollTop += (nextRect.top+anchorOffsetY*ratio-fy); }
     this._updateVisiblePage?.();
+    this.clearZoomPreview();
   }
 
   async outline() {
