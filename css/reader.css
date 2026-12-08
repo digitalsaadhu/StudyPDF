@@ -34,3 +34,12 @@
 .media-resize-handle{position:absolute;z-index:19;right:0;bottom:0;width:22px;height:22px;display:none;touch-action:none;cursor:nwse-resize;background:linear-gradient(135deg,transparent 0 42%,rgba(25,25,30,.72) 43% 53%,#fff 54% 61%,rgba(25,25,30,.72) 62% 72%,transparent 73%);border-radius:0 0 3px 0}
 .media-item.selected .media-resize-handle{display:block}
 .media-item.manipulating .media-resize-handle{background:linear-gradient(135deg,transparent 0 42%,#087baf 43% 53%,#fff 54% 61%,#087baf 62% 72%,transparent 73%)}
+
+/* Explicit layer ordering and input routing: drawing must stay above the PDF text layer. */
+.pdf-page{isolation:isolate}
+.pdf-canvas{position:relative;z-index:1}
+.pdfjs-text-layer{z-index:2}
+.draw-layer{position:absolute;inset:0;z-index:3;pointer-events:auto;touch-action:none;cursor:crosshair}
+.reader-view.annotate-mode .draw-layer{pointer-events:none}
+.annotation{z-index:4;pointer-events:none}
+.media-item{z-index:5}
