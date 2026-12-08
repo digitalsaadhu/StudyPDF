@@ -4,7 +4,7 @@ export class PDFReader {
     this.onPageCount = onPageCount;
     this.onPage = onPage;
     this.pdf = null;
-    this.scale = 1.25;
+    this.scale = 1;
     this.pages = [];
     this._scrollRoot = container.closest?.(".reader-scroll") || container.parentElement;
     this._scrollFrame = 0;
@@ -49,6 +49,10 @@ export class PDFReader {
     }
 
     this.onPageCount?.(this.pdf.numPages);
+    const firstPage = await this.pdf.getPage(1);
+    const baseViewport = firstPage.getViewport({ scale: 1 });
+    const availableWidth = Math.max(280, (this._scrollRoot?.clientWidth || window.innerWidth) - 48);
+    this.scale = Math.min(1.25, availableWidth / baseViewport.width);
 
     for (let n = 1; n <= this.pdf.numPages; n++) {
       const wrap = document.createElement("div");
@@ -134,16 +138,21 @@ export class PDFReader {
     this.onPage?.(n);
   }
 
-  async zoom(factor) {
+  async zoom(factor, focalX, focalY) {
     const root = this._scrollRoot;
-    const rootTop = root?.getBoundingClientRect().top || 0;
-    const anchor = this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return r.bottom > rootTop; });
-    const anchorOffset = anchor ? anchor.wrap.getBoundingClientRect().top - rootTop : 0;
+    const rootRect = root?.getBoundingClientRect();
+    const fx = Number.isFinite(focalX) ? focalX : (rootRect?.left || 0) + (root?.clientWidth || 0)/2;
+    const fy = Number.isFinite(focalY) ? focalY : (rootRect?.top || 0) + 80;
+    const anchor = this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return fx>=r.left&&fx<=r.right&&fy>=r.top&&fy<=r.bottom; }) || this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return r.bottom > fy; });
+    const anchorRect = anchor?.wrap.getBoundingClientRect();
+    const anchorOffsetX = anchorRect ? fx-anchorRect.left : 0;
+    const anchorOffsetY = anchorRect ? fy-anchorRect.top : 0;
+    const oldScale = this.scale;
     this.scale = Math.max(0.65, Math.min(2.5, this.scale * factor));
     for (let n = 1; n <= this.pages.length; n++) {
       await this.renderPage(n);
     }
-    if (root && anchor) root.scrollTop += anchor.wrap.getBoundingClientRect().top - root.getBoundingClientRect().top - anchorOffset;
+    if (root && anchor) { const nextRect=anchor.wrap.getBoundingClientRect(); const ratio=this.scale/oldScale; root.scrollLeft += (nextRect.left+anchorOffsetX*ratio-fx); root.scrollTop += (nextRect.top+anchorOffsetY*ratio-fy); }
     this._updateVisiblePage?.();
   }
 
