@@ -55,6 +55,7 @@ export class MediaManager {
 
   attachManipulation(el, resize, page) {
     let gesture = null;
+    let pendingVideoDrag = null;
     const begin = (event, mode) => {
       if (event.button !== undefined && event.button !== 0) return;
       const pageRect = page.wrap.getBoundingClientRect();
@@ -80,14 +81,27 @@ export class MediaManager {
 
     el.addEventListener("pointerdown", event => {
       if (event.target.closest(".remove-media,.media-resize-handle")) return;
-      // Keep native video controls usable; drag videos from their outer frame.
-      if (event.target.closest("video")) return;
+      // For video, defer drag until the pointer actually moves so a tap still
+      // reaches the native play/pause controls.
+      if (event.target.closest("video")) {
+        pendingVideoDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        return;
+      }
       begin(event, "move");
     });
 
     resize.addEventListener("pointerdown", event => begin(event, "resize"));
 
     el.addEventListener("pointermove", event => {
+      if (!gesture && pendingVideoDrag && event.pointerId === pendingVideoDrag.id) {
+        const dx = event.clientX - pendingVideoDrag.x;
+        const dy = event.clientY - pendingVideoDrag.y;
+        if (Math.hypot(dx, dy) < 7) return;
+        const start = pendingVideoDrag;
+        pendingVideoDrag = null;
+        begin(event, "move");
+        if (gesture) { gesture.x = start.x; gesture.y = start.y; }
+      }
       if (!gesture || event.pointerId !== gesture.pointerId) return;
       event.preventDefault();
       const dx = (event.clientX - gesture.x) / gesture.pageW * 100;
@@ -104,6 +118,7 @@ export class MediaManager {
     });
 
     const finish = event => {
+      if (pendingVideoDrag && (event.pointerId === undefined || event.pointerId === pendingVideoDrag.id)) pendingVideoDrag = null;
       if (!gesture || (event.pointerId !== undefined && event.pointerId !== gesture.pointerId)) return;
       const changed = Math.abs(event.clientX - gesture.x) + Math.abs(event.clientY - gesture.y) > 2;
       gesture = null;
