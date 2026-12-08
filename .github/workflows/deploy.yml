@@ -29,6 +29,8 @@ jobs:
           mkdir -p _site
           unzip -o StudyPDF-tablet-starter.zip -d extracted
           cp -r extracted/StudyPDF/. _site/
+          mkdir -p _site/js
+          cp patches/pdf-reader.js _site/js/pdf-reader.js
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
