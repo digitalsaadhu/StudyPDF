@@ -20,6 +20,14 @@ jobs:
         uses: actions/configure-pages@v6
         with:
           enablement: true
+      - name: Validate JavaScript and manifest
+        run: |
+          node --check js/app.js
+          node --check js/pdf-reader.js
+          node --check js/annotations.js
+          node --check js/db.js
+          node --check js/media-manager.js
+          python3 -c "import json; json.load(open('manifest.webmanifest'))"
       - name: Prepare clean Pages site
         run: |
           mkdir -p _site
