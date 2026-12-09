@@ -297,7 +297,18 @@ export class PDFReader {
     this._searchIndex = (index + matches.length) % matches.length;
     matches.forEach((match, i) => match.overlays.forEach(el => el.classList.toggle("search-hit-current", i === this._searchIndex)));
     const match = matches[this._searchIndex];
-    this.pages[match.page - 1]?.wrap.scrollIntoView({ behavior: "smooth", block: "center" });
+    const target = match.overlays.find(el => el.isConnected) || this.pages[match.page - 1]?.wrap;
+    const root = this._scrollRoot;
+    // Centre the actual match in both axes. Landscape pages can be wider than
+    // the viewport, so vertical-only page scrolling leaves the word off-screen.
+    requestAnimationFrame(() => {
+      if (!target?.isConnected || !root?.isConnected) return;
+      const rootRect = root.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const dx = targetRect.left + targetRect.width / 2 - (rootRect.left + rootRect.width / 2);
+      const dy = targetRect.top + targetRect.height / 2 - (rootRect.top + rootRect.height / 2);
+      root.scrollBy({ left: dx, top: dy, behavior: "smooth" });
+    });
     this.onPage?.(match.page);
     return true;
   }
