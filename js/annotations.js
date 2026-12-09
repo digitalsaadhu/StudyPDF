@@ -148,7 +148,7 @@ export class AnnotationManager {
     const data = snapshot.canvas.getContext("2d").getImageData(0, 0, snapshot.canvas.width, snapshot.canvas.height);
     const redo = { canvas: snapshot.canvas, data, bytes: data.data.byteLength };
     this.redoStack.push(redo);
-    this.historyBytes += redo.bytes;
+    this.historyBytes += redo.bytes - (snapshot.bytes || 0);
     this.restore(snapshot);
     this.trimHistory();
   }
@@ -159,7 +159,7 @@ export class AnnotationManager {
     const data = snapshot.canvas.getContext("2d").getImageData(0, 0, snapshot.canvas.width, snapshot.canvas.height);
     const undo = { canvas: snapshot.canvas, data, bytes: data.data.byteLength };
     this.undoStack.push(undo);
-    this.historyBytes += undo.bytes;
+    this.historyBytes += undo.bytes - (snapshot.bytes || 0);
     this.restore(snapshot);
     this.trimHistory();
   }
