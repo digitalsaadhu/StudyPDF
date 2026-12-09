@@ -153,12 +153,8 @@ export class PDFReader {
     draw.style.height = `${viewport.height}px`;
     const oldDraw = p.draw;
     if (oldDraw.width && oldDraw.height) {
-      try {
-        const image = new Image();
-        image.src = oldDraw.toDataURL();
-        await new Promise(resolve => { image.onload = resolve; image.onerror = resolve; });
-        if (image.complete && image.naturalWidth) draw.getContext("2d").drawImage(image, 0, 0, draw.width, draw.height);
-      } catch {}
+      // Copy directly between canvases; avoid a large base64 image and an extra decode.
+      draw.getContext("2d").drawImage(oldDraw, 0, 0, draw.width, draw.height);
     }
     draw.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0);
     return { p, viewport, canvas, text, draw, ratio };
