@@ -27,6 +27,7 @@ jobs:
           node --check js/annotations.js
           node --check js/db.js
           node --check js/media-manager.js
+          node --check service-worker.js
           python3 -c "import json; json.load(open('manifest.webmanifest'))"
       - name: Prepare clean Pages site
         run: |
