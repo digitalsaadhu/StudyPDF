@@ -8,3 +8,5 @@
 /* Shared editing controls sit beside the stylus toggle. */
 .modebar .common-tool{flex:none;min-width:42px;font-size:19px;padding:7px 11px}.modebar .common-tool[hidden]{display:none!important}.modebar .stylus-toggle{min-width:74px}
 .toolbar button[title],.modebar button[title]{min-width:40px;text-align:center;font-size:17px}
+
+.project-card{display:flex;flex-direction:column;gap:10px}.project-open{width:100%;text-align:left;background:transparent;border:0;padding:0}.project-open strong,.project-open small{display:block}.project-open small{margin-top:5px}.project-remove{align-self:flex-end;padding:5px 9px;font-size:12px;color:#e5a5a5}
