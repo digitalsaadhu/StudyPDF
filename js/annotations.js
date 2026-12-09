@@ -40,6 +40,7 @@ export class AnnotationManager {
   }
 
   snapshot(page) {
+    for (const item of this.redoStack) this.historyBytes -= item.bytes || 0;
     this.redoStack = [];
     const data = page.draw.getContext("2d").getImageData(0, 0, page.draw.width, page.draw.height);
     const snapshot = { canvas: page.draw, data, bytes: data.data.byteLength };
@@ -131,8 +132,10 @@ export class AnnotationManager {
     if (event?.type === "pointercancel") {
       a.ctx.putImageData(a.base, 0, 0);
       const index = this.undoStack.lastIndexOf(a.snapshot);
-      if (index !== -1) this.undoStack.splice(index, 1);
-      this.historyBytes -= a.snapshot.bytes;
+      if (index !== -1) {
+        this.undoStack.splice(index, 1);
+        this.historyBytes -= a.snapshot.bytes;
+      }
       return;
     }
     a.canvas.dataset.hasDrawing = "1";
@@ -143,7 +146,9 @@ export class AnnotationManager {
     const snapshot = this.undoStack.pop();
     if (!snapshot) return;
     const data = snapshot.canvas.getContext("2d").getImageData(0, 0, snapshot.canvas.width, snapshot.canvas.height);
-    this.redoStack.push({ canvas: snapshot.canvas, data, bytes: data.data.byteLength });
+    const redo = { canvas: snapshot.canvas, data, bytes: data.data.byteLength };
+    this.redoStack.push(redo);
+    this.historyBytes += redo.bytes;
     this.restore(snapshot);
     this.trimHistory();
   }
@@ -152,7 +157,9 @@ export class AnnotationManager {
     const snapshot = this.redoStack.pop();
     if (!snapshot) return;
     const data = snapshot.canvas.getContext("2d").getImageData(0, 0, snapshot.canvas.width, snapshot.canvas.height);
-    this.undoStack.push({ canvas: snapshot.canvas, data, bytes: data.data.byteLength });
+    const undo = { canvas: snapshot.canvas, data, bytes: data.data.byteLength };
+    this.undoStack.push(undo);
+    this.historyBytes += undo.bytes;
     this.restore(snapshot);
     this.trimHistory();
   }
