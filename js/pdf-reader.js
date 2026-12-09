@@ -56,8 +56,11 @@ export class PDFReader {
       throw new Error("The selected file is empty or could not be read. Please choose the PDF again.");
     }
 
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    // Use a same-origin worker URL once the app is controlled by its service worker.
+    // On the first online visit, fall back to the CDN while the service worker installs.
+    pdfjsLib.GlobalWorkerOptions.workerSrc = navigator.serviceWorker?.controller
+      ? new URL("../vendor/pdf.worker.min.js", import.meta.url).href
+      : "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
     this._pageObserver?.disconnect();
     this._renderedPages.clear();
