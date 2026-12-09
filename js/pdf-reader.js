@@ -199,16 +199,66 @@ export class PDFReader {
     finally { this._renderingPages.delete(n); }
   }
 
+  clearSearchHighlights() {
+    this.container.querySelectorAll(".pdfjs-text-layer span.search-hit").forEach(span => span.classList.remove("search-hit", "search-hit-current"));
+    this._searchMatches = [];
+    this._searchIndex = -1;
+  }
+
   async findText(query) {
-    if (!this.pdf || !query?.trim()) return null;
+    this.clearSearchHighlights();
+    if (!this.pdf || !query?.trim()) return [];
     const needle = query.trim().toLocaleLowerCase();
+    this._searchQuery = query.trim();
+    const matches = [];
     for (let n = 1; n <= this.pdf.numPages; n++) {
       const page = await this.pdf.getPage(n);
       const content = await page.getTextContent();
-      const text = content.items.map(item => item.str || "").join(" ").toLocaleLowerCase();
-      if (text.includes(needle)) return n;
+      const pageText = content.items.map(item => item.str || "").join(" ").toLocaleLowerCase();
+      if (!pageText.includes(needle)) continue;
+      await this.renderPage(n);
+      const spans = [...this.pages[n - 1].text.querySelectorAll("span")];
+      let foundOnPage = false;
+      spans.forEach((span, spanIndex) => {
+        if ((span.textContent || "").toLocaleLowerCase().includes(needle)) {
+          span.classList.add("search-hit");
+          matches.push({ page: n, spanIndex });
+          foundOnPage = true;
+        }
+      });
+      // PDF.js may split a phrase across positioned spans. In that case,
+      // highlight its individual words while retaining page-level matching.
+      if (!foundOnPage) {
+        const terms = needle.split(/\\s+/).filter(Boolean);
+        spans.forEach((span, spanIndex) => {
+          if (terms.some(term => (span.textContent || "").toLocaleLowerCase().includes(term))) {
+            span.classList.add("search-hit");
+            matches.push({ page: n, spanIndex });
+          }
+        });
+      }
     }
-    return null;
+    this._searchMatches = matches;
+    return matches;
+  }
+
+  async focusSearchMatch(index) {
+    const matches = this._searchMatches || [];
+    if (!matches.length) return false;
+    this._searchIndex = (index + matches.length) % matches.length;
+    const match = matches[this._searchIndex];
+    await this.renderPage(match.page);
+    const spans = this.pages[match.page - 1].text.querySelectorAll("span");
+    this.container.querySelectorAll(".search-hit-current").forEach(span => span.classList.remove("search-hit-current"));
+    const target = spans[match.spanIndex];
+    if (target) {
+      target.classList.add("search-hit", "search-hit-current");
+      target.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    } else {
+      this.pages[match.page - 1].wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    this.onPage?.(match.page);
+    return true;
   }
 
   goTo(n) {
