@@ -1,4 +1,4 @@
-const CACHE='studypdf-source-v11';
+const CACHE='studypdf-source-v12';
 const CORE=['./','./index.html','./css/styles.css','./css/reader.css','./js/app.js','./js/db.js','./js/pdf-reader.js','./js/annotations.js','./js/media-manager.js','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(CORE);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith('studypdf-')&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
