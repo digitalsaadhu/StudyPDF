@@ -4,3 +4,7 @@
 .modebar .mode{flex:none;white-space:nowrap}
 .toolbars{flex:none;min-width:0}
 .toolbar{min-width:0;max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+
+/* Shared editing controls sit beside the stylus toggle. */
+.modebar .common-tool{flex:none;min-width:42px;font-size:19px;padding:7px 11px}.modebar .common-tool[hidden]{display:none!important}.modebar .stylus-toggle{min-width:74px}
+.toolbar button[title],.modebar button[title]{min-width:40px;text-align:center;font-size:17px}
