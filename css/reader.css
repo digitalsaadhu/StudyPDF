@@ -110,3 +110,9 @@
 /* Input routing: JS handles finger scrolling; annotation gestures use the selected input device. */
 .reader-scroll,.pdf-page .draw-layer,.pdf-page .pdfjs-text-layer{touch-action:none!important}
 .reader-view.annotate-mode .pdfjs-text-layer{touch-action:none!important}
+
+
+/* Search results remain visible over PDF.js's transparent text layer. */
+.pdfjs-text-layer span.search-hit{background:rgba(255,190,0,.58)!important;color:transparent!important;border-radius:2px;}
+.pdfjs-text-layer span.search-hit-current{background:rgba(255,105,0,.78)!important;outline:2px solid rgba(255,150,0,.95);border-radius:2px;}
+.search-count{color:#c9c9d3;font-size:12px;min-width:48px;text-align:center;}
