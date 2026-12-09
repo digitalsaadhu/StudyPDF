@@ -206,7 +206,7 @@ export class PDFReader {
   }
 
   clearSearchHighlights() {
-    this.container.querySelectorAll(".pdfjs-text-layer span.search-hit").forEach(span => span.classList.remove("search-hit", "search-hit-current"));
+    this.container.querySelectorAll(".search-hit-overlay").forEach(node => node.remove());
     this._searchMatches = [];
     this._searchIndex = -1;
   }
@@ -214,34 +214,77 @@ export class PDFReader {
   async findText(query) {
     this.clearSearchHighlights();
     if (!this.pdf || !query?.trim()) return [];
-    const needle = query.trim().toLocaleLowerCase();
-    this._searchQuery = query.trim();
-    const matches = [];
-    for (let n = 1; n <= this.pdf.numPages; n++) {
-      const page = await this.pdf.getPage(n);
-      const content = await page.getTextContent();
-      const pageText = content.items.map(item => item.str || "").join(" ").toLocaleLowerCase();
-      if (!pageText.includes(needle)) continue;
-      await this.renderPage(n);
-      const spans = [...this.pages[n - 1].text.querySelectorAll("span")];
-      let foundOnPage = false;
-      spans.forEach((span, spanIndex) => {
-        if ((span.textContent || "").toLocaleLowerCase().includes(needle)) {
-          span.classList.add("search-hit");
-          matches.push({ page: n, spanIndex });
-          foundOnPage = true;
+    const normalize = value => {
+      let text = "", map = [];
+      let inSpace = false;
+      for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        if (/\\s/.test(ch)) {
+          if (!inSpace && text.length) { text += " "; map.push(i); }
+          inSpace = true;
+        } else {
+          text += ch.toLocaleLowerCase();
+          map.push(i);
+          inSpace = false;
         }
-      });
-      // PDF.js may split a phrase across positioned spans. In that case,
-      // highlight its individual words while retaining page-level matching.
-      if (!foundOnPage) {
-        const terms = needle.split(/\\s+/).filter(Boolean);
-        spans.forEach((span, spanIndex) => {
-          if (terms.some(term => (span.textContent || "").toLocaleLowerCase().includes(term))) {
-            span.classList.add("search-hit");
-            matches.push({ page: n, spanIndex });
-          }
-        });
+      }
+      if (text.endsWith(" ")) { text = text.slice(0, -1); map.pop(); }
+      return { text, map };
+    };
+    const needle = normalize(query.trim()).text;
+    if (!needle) return [];
+    const matches = [];
+
+    for (let n = 1; n <= this.pdf.numPages; n++) {
+      await this.renderPage(n);
+      const page = this.pages[n - 1];
+      const layer = page.text;
+      const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let raw = "", node;
+      while ((node = walker.nextNode())) {
+        const value = node.nodeValue || "";
+        if (!value) continue;
+        nodes.push({ node, start: raw.length, end: raw.length + value.length });
+        raw += value;
+      }
+      const normalized = normalize(raw);
+      if (!normalized.text.includes(needle)) continue;
+      let from = 0;
+      while (from <= normalized.text.length - needle.length) {
+        const at = normalized.text.indexOf(needle, from);
+        if (at < 0) break;
+        const rawStart = normalized.map[at];
+        const rawEnd = normalized.map[at + needle.length - 1] + 1;
+        const startNode = nodes.find(item => rawStart >= item.start && rawStart < item.end);
+        const endNode = nodes.find(item => rawEnd > item.start && rawEnd <= item.end);
+        if (startNode && endNode) {
+          const range = document.createRange();
+          range.setStart(startNode.node, rawStart - startNode.start);
+          range.setEnd(endNode.node, rawEnd - endNode.start);
+          const pageRect = page.wrap.getBoundingClientRect();
+          const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0).map(rect => ({
+            left: (rect.left - pageRect.left) / pageRect.width * 100,
+            top: (rect.top - pageRect.top) / pageRect.height * 100,
+            width: rect.width / pageRect.width * 100,
+            height: rect.height / pageRect.height * 100
+          }));
+          const overlays = rects.map(rect => {
+            const el = document.createElement("div");
+            el.className = "search-hit-overlay";
+            Object.assign(el.style, {
+              left: rect.left + "%",
+              top: rect.top + "%",
+              width: rect.width + "%",
+              height: rect.height + "%"
+            });
+            page.wrap.append(el);
+            return el;
+          });
+          if (overlays.length) matches.push({ page: n, overlays });
+          range.detach?.();
+        }
+        from = at + Math.max(1, needle.length);
       }
     }
     this._searchMatches = matches;
@@ -252,17 +295,9 @@ export class PDFReader {
     const matches = this._searchMatches || [];
     if (!matches.length) return false;
     this._searchIndex = (index + matches.length) % matches.length;
+    matches.forEach((match, i) => match.overlays.forEach(el => el.classList.toggle("search-hit-current", i === this._searchIndex)));
     const match = matches[this._searchIndex];
-    await this.renderPage(match.page);
-    const spans = this.pages[match.page - 1].text.querySelectorAll("span");
-    this.container.querySelectorAll(".search-hit-current").forEach(span => span.classList.remove("search-hit-current"));
-    const target = spans[match.spanIndex];
-    if (target) {
-      target.classList.add("search-hit", "search-hit-current");
-      target.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-    } else {
-      this.pages[match.page - 1].wrap.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    this.pages[match.page - 1]?.wrap.scrollIntoView({ behavior: "smooth", block: "center" });
     this.onPage?.(match.page);
     return true;
   }
