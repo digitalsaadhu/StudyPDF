@@ -240,7 +240,22 @@ export class PDFReader {
     const viewportX = fx - (rootRect?.left || 0);
     const viewportY = fy - (rootRect?.top || 0);
     try {
-      const prepared = await Promise.all(this.pages.map((_, i) => this.preparePage(i + 1, nextScale)));
+      const rendered = [...this._renderedPages].sort((a, b) => a - b);
+      const prepared = [];
+      for (let i = 0; i < this.pages.length; i++) {
+        const page = await this.pdf.getPage(i + 1);
+        const viewport = page.getViewport({ scale: nextScale });
+        const item = this.pages[i];
+        item.wrap.style.width = `${viewport.width}px`;
+        item.wrap.style.height = `${viewport.height}px`;
+        for (const layer of [item.canvas, item.text, item.draw]) {
+          layer.style.width = `${viewport.width}px`;
+          layer.style.height = `${viewport.height}px`;
+        }
+        if (rendered.includes(i + 1)) {
+          prepared.push(await this.preparePage(i + 1, nextScale));
+        }
+      }
       await new Promise(resolve => requestAnimationFrame(() => {
         this.clearZoomPreview();
         this.scale = nextScale;
