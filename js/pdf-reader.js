@@ -27,6 +27,20 @@ export class PDFReader {
     this._scrollRoot?.addEventListener("scroll", this._updateVisiblePage, { passive: true });
   }
 
+  async destroy() {
+    if (this._scrollFrame) cancelAnimationFrame(this._scrollFrame);
+    this._scrollFrame = 0;
+    this._scrollRoot?.removeEventListener("scroll", this._updateVisiblePage);
+    this.clearZoomPreview();
+    const pdf = this.pdf;
+    this.pdf = null;
+    this.pages = [];
+    if (pdf) {
+      try { await pdf.destroy(); }
+      catch (error) { console.warn("StudyPDF: PDF document cleanup failed.", error); }
+    }
+  }
+
   async load(data) {
     if (!window.pdfjsLib) {
       throw new Error("PDF.js did not load. Check your internet connection and reload StudyPDF.");
