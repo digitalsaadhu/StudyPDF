@@ -112,7 +112,9 @@
 .reader-view.annotate-mode .pdfjs-text-layer{touch-action:none!important}
 
 
-/* Search results remain visible over PDF.js's transparent text layer. */
-.pdfjs-text-layer span.search-hit{background:rgba(255,190,0,.58)!important;color:transparent!important;border-radius:2px;}
-.pdfjs-text-layer span.search-hit-current{background:rgba(255,105,0,.78)!important;outline:2px solid rgba(255,150,0,.95);border-radius:2px;}
+
+
+/* Search overlays use measured Range rectangles, not PDF.js span backgrounds. */
+.pdf-page .search-hit-overlay{position:absolute;z-index:12;pointer-events:none;background:rgba(255,190,0,.48);border-radius:2px;}
+.pdf-page .search-hit-overlay.search-hit-current{background:rgba(255,105,0,.72);outline:2px solid rgba(255,150,0,.95);}
 .search-count{color:#c9c9d3;font-size:12px;min-width:48px;text-align:center;}
