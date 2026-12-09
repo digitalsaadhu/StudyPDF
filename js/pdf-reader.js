@@ -199,6 +199,18 @@ export class PDFReader {
     finally { this._renderingPages.delete(n); }
   }
 
+  async findText(query) {
+    if (!this.pdf || !query?.trim()) return null;
+    const needle = query.trim().toLocaleLowerCase();
+    for (let n = 1; n <= this.pdf.numPages; n++) {
+      const page = await this.pdf.getPage(n);
+      const content = await page.getTextContent();
+      const text = content.items.map(item => item.str || "").join(" ").toLocaleLowerCase();
+      if (text.includes(needle)) return n;
+    }
+    return null;
+  }
+
   goTo(n) {
     n = Math.max(1, Math.min(this.pdf?.numPages || 1, Number(n) || 1));
     this.pages[n - 1]?.wrap.scrollIntoView({ behavior: "smooth", block: "start" });
