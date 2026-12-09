@@ -297,17 +297,34 @@ export class PDFReader {
     this._searchIndex = (index + matches.length) % matches.length;
     matches.forEach((match, i) => match.overlays.forEach(el => el.classList.toggle("search-hit-current", i === this._searchIndex)));
     const match = matches[this._searchIndex];
-    const target = match.overlays.find(el => el.isConnected) || this.pages[match.page - 1]?.wrap;
     const root = this._scrollRoot;
-    // Centre the actual match in both axes. Landscape pages can be wider than
-    // the viewport, so vertical-only page scrolling leaves the word off-screen.
+    const targets = match.overlays.filter(el => el.isConnected);
+    const fallback = this.pages[match.page - 1]?.wrap;
     requestAnimationFrame(() => {
-      if (!target?.isConnected || !root?.isConnected) return;
+      if (!root?.isConnected) return;
+      // Use the full highlighted match (it may span multiple text fragments),
+      // and centre it inside the reader's scrollport, below the toolbars and
+      // above the footer—not against the physical screen edges.
+      const rects = targets.map(el => el.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
+      const targetRect = rects.length
+        ? {
+            left: Math.min(...rects.map(rect => rect.left)),
+            right: Math.max(...rects.map(rect => rect.right)),
+            top: Math.min(...rects.map(rect => rect.top)),
+            bottom: Math.max(...rects.map(rect => rect.bottom))
+          }
+        : fallback?.getBoundingClientRect();
+      if (!targetRect) return;
       const rootRect = root.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const dx = targetRect.left + targetRect.width / 2 - (rootRect.left + rootRect.width / 2);
-      const dy = targetRect.top + targetRect.height / 2 - (rootRect.top + rootRect.height / 2);
-      root.scrollBy({ left: dx, top: dy, behavior: "smooth" });
+      const centerX = rootRect.left + root.clientLeft + root.clientWidth / 2;
+      const centerY = rootRect.top + root.clientTop + root.clientHeight / 2;
+      const targetX = (targetRect.left + targetRect.right) / 2;
+      const targetY = (targetRect.top + targetRect.bottom) / 2;
+      root.scrollTo({
+        left: root.scrollLeft + targetX - centerX,
+        top: root.scrollTop + targetY - centerY,
+        behavior: "smooth"
+      });
     });
     this.onPage?.(match.page);
     return true;
