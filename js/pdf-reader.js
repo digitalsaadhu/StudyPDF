@@ -106,7 +106,7 @@ export class PDFReader {
     if ("IntersectionObserver" in window) {
       this._pageObserver = new IntersectionObserver(entries => {
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
+          if (!entry.isIntersecting || this._zooming) continue;
           const n = Number(entry.target.dataset.page);
           this.renderPage(n).catch(error => console.warn("StudyPDF: page render failed.", error));
         }
@@ -230,6 +230,7 @@ export class PDFReader {
     const ratio = nextScale / this.scale;
     if (Math.abs(nextScale - this.scale) < 0.001) { this.clearZoomPreview(); return; }
     this._zooming = true;
+    this._pageObserver?.disconnect();
     const root = this._scrollRoot;
     const rootRect = root?.getBoundingClientRect();
     const fx = Number.isFinite(focalX) ? focalX : (rootRect?.left || 0) + (root?.clientWidth || 0)/2;
@@ -270,6 +271,7 @@ export class PDFReader {
     } finally {
       this.clearZoomPreview();
       this._zooming = false;
+      if (this._pageObserver) this.pages.forEach(page => this._pageObserver.observe(page.wrap));
     }
   }
 
