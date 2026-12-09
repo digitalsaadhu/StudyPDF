@@ -184,6 +184,12 @@ export class PDFReader {
     p.text.style.width = text.style.width;
     p.text.style.height = text.style.height;
     p.text.style.setProperty("--scale-factor", String(viewport.scale));
+    for (const match of this._searchMatches || []) {
+      if (match.page !== Number(p.wrap.dataset.page)) continue;
+      const span = p.text.querySelectorAll("span")[match.spanIndex];
+      span?.classList.add("search-hit");
+      if (this._searchMatches[this._searchIndex] === match) span?.classList.add("search-hit-current");
+    }
   }
 
   async renderPage(n) {
