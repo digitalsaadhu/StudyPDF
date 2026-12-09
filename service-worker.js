@@ -1,4 +1,4 @@
-const CACHE='studypdf-source-v13';
+const CACHE='studypdf-source-v14';
 const CORE=[
   './','./index.html','./css/styles.css','./css/reader.css',
   './js/app.js','./js/db.js','./js/pdf-reader.js','./js/annotations.js',
