@@ -203,7 +203,7 @@ export class MediaManager {
             width: el.style.width, height: el.style.height, blob
           });
         } catch (error) {
-          console.warn("StudyPDF: inserted media could not be saved.", error);
+          throw new Error("Could not save inserted media on page " + (i + 1) + ": " + (error?.message || "media data unavailable"));
         }
       }
     }
