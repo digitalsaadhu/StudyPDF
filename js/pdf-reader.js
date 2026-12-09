@@ -74,64 +74,78 @@ export class PDFReader {
     }
   }
 
-  async renderPage(n) {
+  async preparePage(n, scale = this.scale) {
     const p = this.pages[n - 1];
-    if (!p || !this.pdf) return;
-
+    if (!p || !this.pdf) return null;
     const page = await this.pdf.getPage(n);
-    const viewport = page.getViewport({ scale: this.scale });
+    const viewport = page.getViewport({ scale });
     const ratio = window.devicePixelRatio || 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width * ratio);
+    canvas.height = Math.ceil(viewport.height * ratio);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    await page.render({ canvasContext: ctx, viewport }).promise;
 
-    const previousDraw = p.draw.width && p.draw.height ? p.draw.toDataURL() : null;
-    const renderCanvas = document.createElement("canvas");
-    renderCanvas.width = Math.ceil(viewport.width * ratio);
-    renderCanvas.height = Math.ceil(viewport.height * ratio);
-    const renderContext = renderCanvas.getContext("2d");
-    renderContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-    p.wrap.style.width = `${viewport.width}px`;
-    p.wrap.style.height = `${viewport.height}px`;
-    p.canvas.style.width = `${viewport.width}px`;
-    p.canvas.style.height = `${viewport.height}px`;
-    p.draw.style.width = `${viewport.width}px`;
-    p.draw.style.height = `${viewport.height}px`;
-
-    p.text.style.width = `${viewport.width}px`;
-    p.text.style.height = `${viewport.height}px`;
-
-    await page.render({
-      canvasContext: renderContext,
-      viewport
-    }).promise;
-    p.canvas.width = renderCanvas.width;
-    p.canvas.height = renderCanvas.height;
-    p.canvas.getContext("2d").drawImage(renderCanvas, 0, 0);
-    p.draw.width = renderCanvas.width;
-    p.draw.height = renderCanvas.height;
-    p.draw.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    // Use PDF.js's native text layer so character geometry follows the
-    // actual PDF glyph transforms instead of estimated canvas measurements.
-    p.text.replaceChildren();
-    p.text.className = "textLayer text-layer pdfjs-text-layer";
-    p.text.style.setProperty("--scale-factor", String(viewport.scale));
+    const text = document.createElement("div");
+    text.className = "textLayer text-layer pdfjs-text-layer";
+    text.style.width = `${viewport.width}px`;
+    text.style.height = `${viewport.height}px`;
+    text.style.setProperty("--scale-factor", String(viewport.scale));
     try {
       const textContent = await page.getTextContent();
       if (typeof pdfjsLib.renderTextLayer === "function") {
-        p.text.classList.add("pdfjs-text-layer");
-        const task = pdfjsLib.renderTextLayer({
-          textContent,
-          container: p.text,
-          viewport,
-          textDivs: []
-        });
+        const task = pdfjsLib.renderTextLayer({ textContent, container: text, viewport, textDivs: [] });
         await task.promise;
-      } else {
-        throw new Error("PDF.js native text-layer renderer is unavailable.");
       }
     } catch (error) {
-      console.warn("StudyPDF: native text layer could not be rendered on page " + n, error);
+      console.warn("StudyPDF: text layer could not be prepared for page " + n, error);
     }
-    if (previousDraw) await new Promise(resolve => { const image = new Image(); image.onload = () => { p.draw.getContext("2d").drawImage(image,0,0,viewport.width,viewport.height); resolve(); }; image.onerror = resolve; image.src = previousDraw; });
+
+    const draw = document.createElement("canvas");
+    draw.width = canvas.width;
+    draw.height = canvas.height;
+    draw.style.width = `${viewport.width}px`;
+    draw.style.height = `${viewport.height}px`;
+    const oldDraw = p.draw;
+    if (oldDraw.width && oldDraw.height) {
+      try {
+        const image = new Image();
+        image.src = oldDraw.toDataURL();
+        await new Promise(resolve => { image.onload = resolve; image.onerror = resolve; });
+        if (image.complete && image.naturalWidth) draw.getContext("2d").drawImage(image, 0, 0, draw.width, draw.height);
+      } catch {}
+    }
+    draw.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0);
+    return { p, viewport, canvas, text, draw, ratio };
+  }
+
+  commitPreparedPage(item) {
+    if (!item) return;
+    const { p, viewport, canvas, text, draw } = item;
+    p.wrap.style.width = `${viewport.width}px`;
+    p.wrap.style.height = `${viewport.height}px`;
+    for (const layer of [p.canvas, p.draw, p.text]) {
+      layer.style.width = `${viewport.width}px`;
+      layer.style.height = `${viewport.height}px`;
+    }
+    p.canvas.width = canvas.width;
+    p.canvas.height = canvas.height;
+    p.canvas.getContext("2d").drawImage(canvas, 0, 0);
+    p.draw.width = draw.width;
+    p.draw.height = draw.height;
+    p.draw.getContext("2d").drawImage(draw, 0, 0);
+    p.draw.getContext("2d").setTransform(item.ratio, 0, 0, item.ratio, 0, 0);
+    p.text.replaceChildren(...text.childNodes);
+    p.text.className = text.className;
+    p.text.style.width = text.style.width;
+    p.text.style.height = text.style.height;
+    p.text.style.setProperty("--scale-factor", String(viewport.scale));
+  }
+
+  async renderPage(n) {
+    const prepared = await this.preparePage(n, this.scale);
+    this.commitPreparedPage(prepared);
   }
 
   goTo(n) {
@@ -154,22 +168,36 @@ export class PDFReader {
   }
 
   async zoom(factor, focalX, focalY) {
+    if (this._zooming) return;
+    const nextScale = Math.max(0.65, Math.min(2.5, this.scale * factor));
+    if (Math.abs(nextScale - this.scale) < 0.001) { this.clearZoomPreview(); return; }
+    this._zooming = true;
     const root = this._scrollRoot;
     const rootRect = root?.getBoundingClientRect();
-    const fx = Number.isFinite(focalX) ? focalX : (rootRect?.left || 0) + (root?.clientWidth || 0)/2;
+    const fx = Number.isFinite(focalX) ? focalX : (rootRect?.left || 0) + (root?.clientWidth || 0) / 2;
     const fy = Number.isFinite(focalY) ? focalY : (rootRect?.top || 0) + 80;
-    const anchor = this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return fx>=r.left&&fx<=r.right&&fy>=r.top&&fy<=r.bottom; }) || this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return r.bottom > fy; });
-    const anchorRect = anchor?.wrap.getBoundingClientRect();
-    const anchorOffsetX = anchorRect ? fx-anchorRect.left : 0;
-    const anchorOffsetY = anchorRect ? fy-anchorRect.top : 0;
     const oldScale = this.scale;
-    this.scale = Math.max(0.65, Math.min(2.5, this.scale * factor));
-    for (let n = 1; n <= this.pages.length; n++) {
-      await this.renderPage(n);
+    const anchor = this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return fx>=r.left&&fx<=r.right&&fy>=r.top&&fy<=r.bottom; }) || this.pages.find(p => p.wrap.getBoundingClientRect().bottom > fy);
+    const anchorRect = anchor?.wrap.getBoundingClientRect();
+    const offsetX = anchorRect ? (fx-anchorRect.left) / (oldScale ? (nextScale/oldScale) : 1) : 0;
+    const offsetY = anchorRect ? (fy-anchorRect.top) / (oldScale ? (nextScale/oldScale) : 1) : 0;
+    try {
+      const prepared = await Promise.all(this.pages.map((_, i) => this.preparePage(i + 1, nextScale)));
+      await new Promise(resolve => requestAnimationFrame(() => {
+        this.scale = nextScale;
+        prepared.forEach(item => this.commitPreparedPage(item));
+        resolve();
+      }));
+      if (root && anchor) {
+        const nextRect = anchor.wrap.getBoundingClientRect();
+        root.scrollLeft += nextRect.left + offsetX - fx;
+        root.scrollTop += nextRect.top + offsetY - fy;
+      }
+      this._updateVisiblePage?.();
+    } finally {
+      requestAnimationFrame(() => this.clearZoomPreview());
+      this._zooming = false;
     }
-    if (root && anchor) { const nextRect=anchor.wrap.getBoundingClientRect(); const ratio=this.scale/oldScale; root.scrollLeft += (nextRect.left+anchorOffsetX*ratio-fx); root.scrollTop += (nextRect.top+anchorOffsetY*ratio-fy); }
-    this._updateVisiblePage?.();
-    this.clearZoomPreview();
   }
 
   async outline() {
