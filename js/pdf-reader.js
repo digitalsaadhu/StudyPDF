@@ -6,6 +6,9 @@ export class PDFReader {
     this.pdf = null;
     this.scale = 1;
     this.pages = [];
+    this._renderedPages = new Set();
+    this._renderingPages = new Map();
+    this._pageObserver = null;
     this._scrollRoot = container.closest?.(".reader-scroll") || container.parentElement;
     this._scrollFrame = 0;
     this._updateVisiblePage = () => {
@@ -32,6 +35,10 @@ export class PDFReader {
     this._scrollFrame = 0;
     this._scrollRoot?.removeEventListener("scroll", this._updateVisiblePage);
     this.clearZoomPreview();
+    this._pageObserver?.disconnect();
+    this._pageObserver = null;
+    this._renderedPages.clear();
+    this._renderingPages.clear();
     const pdf = this.pdf;
     this.pdf = null;
     this.pages = [];
@@ -52,6 +59,9 @@ export class PDFReader {
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
+    this._pageObserver?.disconnect();
+    this._renderedPages.clear();
+    this._renderingPages.clear();
     this.pages = [];
     this.container.replaceChildren();
 
@@ -82,10 +92,30 @@ export class PDFReader {
 
       wrap.append(canvas, text, draw);
       this.container.append(wrap);
+      const page = await this.pdf.getPage(n);
+      const viewport = page.getViewport({ scale: this.scale });
+      wrap.style.width = `${viewport.width}px`;
+      wrap.style.height = `${viewport.height}px`;
+      for (const layer of [canvas, text, draw]) {
+        layer.style.width = `${viewport.width}px`;
+        layer.style.height = `${viewport.height}px`;
+      }
       this.pages.push({ wrap, canvas, text, draw });
-
-      await this.renderPage(n);
     }
+
+    if ("IntersectionObserver" in window) {
+      this._pageObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const n = Number(entry.target.dataset.page);
+          this.renderPage(n).catch(error => console.warn("StudyPDF: page render failed.", error));
+        }
+      }, { root: this._scrollRoot, rootMargin: "1200px 0px", threshold: 0 });
+      this.pages.forEach(page => this._pageObserver.observe(page.wrap));
+    } else {
+      for (let n = 1; n <= Math.min(this.pages.length, 3); n++) await this.renderPage(n);
+    }
+    await this.renderPage(1);
   }
 
   async preparePage(n, scale = this.scale) {
@@ -158,8 +188,16 @@ export class PDFReader {
   }
 
   async renderPage(n) {
-    const prepared = await this.preparePage(n, this.scale);
-    this.commitPreparedPage(prepared);
+    if (this._renderedPages.has(n)) return;
+    if (this._renderingPages.has(n)) return this._renderingPages.get(n);
+    const task = (async () => {
+      const prepared = await this.preparePage(n, this.scale);
+      this.commitPreparedPage(prepared);
+      if (prepared) this._renderedPages.add(n);
+    })();
+    this._renderingPages.set(n, task);
+    try { await task; }
+    finally { this._renderingPages.delete(n); }
   }
 
   goTo(n) {
