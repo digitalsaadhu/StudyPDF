@@ -219,7 +219,7 @@ export class PDFReader {
       let inSpace = false;
       for (let i = 0; i < value.length; i++) {
         const ch = value[i];
-        if (/\\s/.test(ch)) {
+        if (/\s/.test(ch)) {
           if (!inSpace && text.length) { text += " "; map.push(i); }
           inSpace = true;
         } else {
