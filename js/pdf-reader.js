@@ -155,47 +155,53 @@ export class PDFReader {
   }
 
   previewZoom(factor, focalX, focalY) {
-    const rect=this.container.getBoundingClientRect();
-    this.container.style.transformOrigin=`${focalX-rect.left}px ${focalY-rect.top}px`;
-    this.container.style.transform=`scale(${factor})`;
-    this.container.style.willChange="transform";
+    const root = this._scrollRoot;
+    const rect = this.container.getBoundingClientRect();
+    const contentX = focalX - rect.left;
+    const contentY = focalY - rect.top;
+    this._previewAnchor = { contentX, contentY, factor };
+    this.container.style.transformOrigin = "0 0";
+    this.container.style.transform = `translate(${contentX * (1-factor)}px, ${contentY * (1-factor)}px) scale(${factor})`;
+    this.container.style.willChange = "transform";
   }
 
   clearZoomPreview() {
-    this.container.style.transform="";
-    this.container.style.transformOrigin="";
-    this.container.style.willChange="";
+    this.container.style.transform = "";
+    this.container.style.transformOrigin = "";
+    this.container.style.willChange = "";
+    this._previewAnchor = null;
   }
 
   async zoom(factor, focalX, focalY) {
     if (this._zooming) return;
     const nextScale = Math.max(0.65, Math.min(2.5, this.scale * factor));
+    const ratio = nextScale / this.scale;
     if (Math.abs(nextScale - this.scale) < 0.001) { this.clearZoomPreview(); return; }
     this._zooming = true;
     const root = this._scrollRoot;
     const rootRect = root?.getBoundingClientRect();
-    const fx = Number.isFinite(focalX) ? focalX : (rootRect?.left || 0) + (root?.clientWidth || 0) / 2;
+    const fx = Number.isFinite(focalX) ? focalX : (rootRect?.left || 0) + (root?.clientWidth || 0)/2;
     const fy = Number.isFinite(focalY) ? focalY : (rootRect?.top || 0) + 80;
-    const oldScale = this.scale;
-    const anchor = this.pages.find(p => { const r=p.wrap.getBoundingClientRect(); return fx>=r.left&&fx<=r.right&&fy>=r.top&&fy<=r.bottom; }) || this.pages.find(p => p.wrap.getBoundingClientRect().bottom > fy);
-    const anchorRect = anchor?.wrap.getBoundingClientRect();
-    const offsetX = anchorRect ? (fx-anchorRect.left) / (oldScale ? (nextScale/oldScale) : 1) : 0;
-    const offsetY = anchorRect ? (fy-anchorRect.top) / (oldScale ? (nextScale/oldScale) : 1) : 0;
+    const containerRect = this.container.getBoundingClientRect();
+    const contentX = fx - containerRect.left;
+    const contentY = fy - containerRect.top;
+    const viewportX = fx - (rootRect?.left || 0);
+    const viewportY = fy - (rootRect?.top || 0);
     try {
       const prepared = await Promise.all(this.pages.map((_, i) => this.preparePage(i + 1, nextScale)));
       await new Promise(resolve => requestAnimationFrame(() => {
+        this.clearZoomPreview();
         this.scale = nextScale;
         prepared.forEach(item => this.commitPreparedPage(item));
+        if (root) {
+          root.scrollLeft = Math.max(0, (contentX * ratio) - viewportX);
+          root.scrollTop = Math.max(0, (contentY * ratio) - viewportY);
+        }
         resolve();
       }));
-      if (root && anchor) {
-        const nextRect = anchor.wrap.getBoundingClientRect();
-        root.scrollLeft += nextRect.left + offsetX - fx;
-        root.scrollTop += nextRect.top + offsetY - fy;
-      }
       this._updateVisiblePage?.();
     } finally {
-      requestAnimationFrame(() => this.clearZoomPreview());
+      this.clearZoomPreview();
       this._zooming = false;
     }
   }
