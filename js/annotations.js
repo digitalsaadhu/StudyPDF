@@ -40,8 +40,8 @@ export class AnnotationManager {
   }
 
   snapshot(page) {
-    for (const item of this.redoStack) this.historyBytes -= item.bytes || 0;
-    this.redoStack = [];
+    // Keep redo history until a stroke is actually committed. A cancelled
+    // pointer gesture must not destroy the user's redo chain.
     const data = page.draw.getContext("2d").getImageData(0, 0, page.draw.width, page.draw.height);
     const snapshot = { canvas: page.draw, data, bytes: data.data.byteLength };
     this.undoStack.push(snapshot);
@@ -138,6 +138,8 @@ export class AnnotationManager {
       }
       return;
     }
+    for (const item of this.redoStack) this.historyBytes -= item.bytes || 0;
+    this.redoStack = [];
     a.canvas.dataset.hasDrawing = "1";
     this.changed();
   }
