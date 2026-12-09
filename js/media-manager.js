@@ -27,7 +27,9 @@ export class MediaManager {
       media.alt = "Inserted image or GIF";
       media.draggable = false;
     }
-    media.src = fileOrData.type ? URL.createObjectURL(fileOrData) : URL.createObjectURL(fileOrData.blob);
+    const objectUrl = URL.createObjectURL(fileOrData.type ? fileOrData : fileOrData.blob);
+    el.dataset.objectUrl = objectUrl;
+    media.src = objectUrl;
 
     const remove = document.createElement("button");
     remove.className = "remove-media";
@@ -39,6 +41,7 @@ export class MediaManager {
       event.preventDefault();
       event.stopPropagation();
       el.remove();
+      if (el.dataset.objectUrl) URL.revokeObjectURL(el.dataset.objectUrl);
       this.changed();
     });
 
@@ -156,17 +159,31 @@ export class MediaManager {
   }
 
   attachSelection() {
-    document.addEventListener("pointerdown", event => {
+    this._selectionHandler = event => {
       const el = event.target.closest(".media-item");
       if (!el) {
-        if (!event.target.closest(".media-item")) {
-          document.querySelectorAll(".media-item.selected").forEach(item => item.classList.remove("selected"));
-        }
+        document.querySelectorAll(".media-item.selected").forEach(item => item.classList.remove("selected"));
         return;
       }
       document.querySelectorAll(".media-item.selected").forEach(item => item.classList.remove("selected"));
       el.classList.add("selected");
-    });
+    };
+    document.addEventListener("pointerdown", this._selectionHandler);
+  }
+
+  dispose() {
+    if (this._selectionHandler) {
+      document.removeEventListener("pointerdown", this._selectionHandler);
+      this._selectionHandler = null;
+    }
+    for (const page of this.getPages()) {
+      for (const el of page.wrap.querySelectorAll(".media-item")) {
+        if (el.dataset.objectUrl) {
+          URL.revokeObjectURL(el.dataset.objectUrl);
+          delete el.dataset.objectUrl;
+        }
+      }
+    }
   }
 
   async serialize() {
